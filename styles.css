@@ -1,0 +1,455 @@
+:root {
+  --bg: #1a1030;
+  --bg-2: #241640;
+  --text: #f4f1fa;
+  --muted: #b6abcf;
+  --accent: #ff3b5c;
+  --row: #e9e6ef;
+  --row-text: #2b2440;
+  --now: #2b2440;
+  --card: #2c1d4d;
+  --card-hover: #36255c;
+  --cyan: #19b5e6;
+  --amber: #f59f00;
+  --danger: #e03131;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: radial-gradient(120% 80% at 80% 0%, #2a1650 0%, var(--bg) 60%) fixed, var(--bg);
+  color: var(--text);
+}
+
+body { padding-bottom: calc(24px + var(--safe-bottom)); }
+
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; }
+
+/* ---------- Topplist ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: calc(10px + var(--safe-top)) 12px 10px 16px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Långa hållplatsnamn ("Jönköping Östra Centrum") får gå på två rader. */
+.topbar h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.topbar #back:not([hidden]) + h1 { margin-left: -4px; }
+.topbar-actions { display: flex; gap: 2px; }
+
+.accent-line {
+  height: 3px;
+  margin: 0 16px;
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.icon-btn:active { background: rgba(255, 255, 255, 0.08); }
+.icon-btn[hidden] { display: none; }
+.icon-btn svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-btn.small { width: 40px; height: 40px; }
+.icon-btn.small svg { width: 20px; height: 20px; }
+.icon-btn[aria-pressed='true'] svg { fill: #ffd43b; stroke: #ffd43b; }
+.star-btn[aria-pressed='false'] { color: var(--muted); }
+
+#refresh.spinning svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Innehåll ---------- */
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.search {
+  position: relative;
+  margin-bottom: 20px;
+}
+.search svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.search input {
+  width: 100%;
+  height: 50px;
+  padding: 0 14px 0 44px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: 17px;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search input:focus { border-color: var(--cyan); }
+
+.section-title {
+  margin: 20px 4px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+section:first-child .section-title { margin-top: 0; }
+
+.cards, .results {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.card-row .card { flex: 1; background: transparent; }
+.card-row .icon-btn { margin-right: 6px; }
+
+.card {
+  display: grid;
+  gap: 3px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--card);
+  -webkit-tap-highlight-color: transparent;
+}
+.card:active, .card-row:active { background: var(--card-hover); }
+.card-title { font-size: 18px; font-weight: 600; }
+.card-sub { color: var(--muted); font-size: 14px; }
+.badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+
+.results a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 17px;
+}
+.results a:active { background: var(--card-hover); }
+.modes { color: var(--muted); font-size: 13px; }
+
+.more {
+  display: block;
+  margin-top: 10px;
+  padding: 12px 4px;
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.status, .empty {
+  margin: 24px 4px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.notice {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--card);
+  text-align: center;
+}
+.notice p { margin: 0 0 8px; }
+
+.btn {
+  height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cyan);
+  color: #06202b;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn.ghost { background: transparent; color: var(--text); }
+
+/* ---------- Avgångstavlan ---------- */
+
+.board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 4px 12px;
+}
+.dir-label { font-size: 17px; font-weight: 600; }
+.head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 16px; align-items: baseline; }
+.change-dir, .link-btn { color: var(--cyan); font-weight: 600; padding: 6px 0; }
+.link-btn {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.link-btn.active { color: #ffd43b; }
+.card-lines { color: var(--cyan); font-size: 13px; font-weight: 600; }
+
+/* Nästa avgångar på favoritkorten */
+.card-deps {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.card-deps-status { color: var(--muted); font-size: 14px; }
+.mini-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 52px;
+  align-items: center;
+  gap: 10px;
+}
+.mini-row .badge { min-width: 34px; height: 24px; font-size: 14px; border-radius: 5px; }
+.mini-row .badge.plain { color: var(--text); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35); }
+/* Mörka plattor (t.ex. spårvagn 11) syns mot det mörka kortet. */
+.mini-row .badge:not(.plain):not(.bordered) { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.mini-dest {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mini-time, .mini-next { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.mini-time { font-size: 16px; font-weight: 700; }
+.mini-time.now { color: #ffd43b; }
+.mini-time.cancelled { color: #ff8787; font-size: 13px; }
+.mini-next { color: var(--muted); font-size: 14px; }
+
+/* Linjevalet */
+.line-list {
+  max-height: 55vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.line-list label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+.line-list input { width: 22px; height: 22px; margin: 0; accent-color: var(--cyan); flex: none; }
+.line-list .badge { flex: none; }
+.line-list .badge.plain { color: var(--text); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35); }
+.line-dest { color: var(--muted); font-size: 14px; line-height: 1.3; }
+
+.board { display: grid; gap: 8px; }
+.board-divider {
+  margin: 10px 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.board-note { margin: 0 4px; color: var(--muted); font-size: 14px; }
+
+.board-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 66px 54px;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 12px 8px 10px;
+  border-radius: 10px;
+  background: var(--row);
+  color: var(--row-text);
+}
+.board-row.header {
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  background: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 42px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--c, var(--cyan));
+  color: var(--t, #fff);
+  font-size: 17px;
+  font-weight: 700;
+}
+.badge.bordered { box-shadow: inset 0 0 0 1.5px var(--b); }
+.badges .badge { min-width: 32px; height: 24px; font-size: 14px; }
+
+/* Linjer utan egen färg: bara numret. */
+.badge.plain {
+  background: none;
+  color: var(--row-text);
+}
+.badges .badge.plain {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+}
+
+.dest { line-height: 1.2; overflow-wrap: anywhere; }
+.dest-name { font-size: 19px; font-weight: 700; }
+.via { color: #5f5775; font-size: 14px; }
+.platform {
+  display: block;
+  margin-top: 2px;
+  color: #5f5775;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.t { text-align: right; font-variant-numeric: tabular-nums; }
+.board-row:not(.header) .t {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+.board-row .t small { margin-top: 2px; font-size: 13px; font-weight: 600; }
+.board-row .t.next { font-size: 20px; color: #4a4262; }
+.board-row .t.clock { font-size: 19px; }
+.board-row .t.next.clock { font-size: 16px; }
+.board-row .t.now { color: var(--now); }
+.board-row .t.cancelled { color: var(--danger); font-size: 14px; }
+.board-row .t.next.cancelled { font-size: 12px; }
+.board-row .t.planned { font-style: italic; }
+.delay { margin-top: 3px; color: #c25e00; font-size: 12px; font-weight: 700; }
+
+.footer {
+  margin: 18px 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ---------- Dialog och toast ---------- */
+
+dialog {
+  width: min(92vw, 440px);
+  padding: 20px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--bg-2);
+  color: var(--text);
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+dialog h2 { margin: 0 0 14px; font-size: 20px; }
+dialog label { display: block; margin-bottom: 6px; font-weight: 600; }
+dialog input {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+}
+.hint { color: var(--muted); font-size: 14px; line-height: 1.4; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+#lines-dialog .dialog-actions .btn.ghost:first-child { margin-right: auto; padding-left: 0; }
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + var(--safe-bottom));
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--row-text);
+  font-weight: 600;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 380px) {
+  .board-row { grid-template-columns: 46px minmax(0, 1fr) 58px 46px; gap: 8px; }
+  .badge { min-width: 38px; }
+  .dest-name { font-size: 17px; }
+}

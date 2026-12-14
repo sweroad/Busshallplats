@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Busshållplats</title>
+  <meta name="theme-color" content="#1a1030">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bussen">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="back" aria-label="Tillbaka" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <h1 id="title">Busshållplats</h1>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="star" aria-label="Favorit" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>
+      </button>
+      <button class="icon-btn" id="refresh" aria-label="Uppdatera" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>
+      </button>
+      <button class="icon-btn" id="settings" aria-label="Inställningar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="accent-line"></div>
+
+  <main id="view" aria-live="polite"></main>
+
+  <dialog id="settings-dialog">
+    <form method="dialog" id="settings-form">
+      <h2>Inställningar</h2>
+      <label for="api-key">Trafiklab API-nyckel (Realtime APIs)</label>
+      <input id="api-key" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Klistra in nyckeln">
+      <p class="hint">Nyckeln sparas bara i den här webbläsaren. Skaffa en gratis på trafiklab.se: skapa ett projekt och lägg till <em>Trafiklab Realtime APIs</em>.</p>
+      <div class="dialog-actions">
+        <button value="cancel" type="submit" class="btn ghost">Avbryt</button>
+        <button value="save" type="submit" class="btn">Spara</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js" onerror="void 0"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
