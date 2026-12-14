@@ -1,14 +1,14 @@
 :root {
-  --bg: #10151c;
-  --bg-2: #171e27;
-  --text: #eef2f6;
-  --muted: #98a6b5;
+  --bg: #0d1524;
+  --bg-2: #14203a;
+  --text: #edf2fa;
+  --muted: #8fa4c3;
   --accent: #ff3b5c;
-  --row: #e4e9ef;
-  --row-text: #1d2733;
-  --now: #1d2733;
-  --card: #1f2833;
-  --card-hover: #283341;
+  --row: #dee7f3;
+  --row-text: #16233a;
+  --now: #16233a;
+  --card: #1a2a42;
+  --card-hover: #22344f;
   --cyan: #19b5e6;
   --amber: #f59f00;
   --danger: #e03131;
@@ -24,7 +24,7 @@
 html, body {
   margin: 0;
   min-height: 100%;
-  background: radial-gradient(120% 80% at 80% 0%, #1c2633 0%, var(--bg) 60%) fixed, var(--bg);
+  background: radial-gradient(120% 80% at 80% 0%, #182a47 0%, var(--bg) 60%) fixed, var(--bg);
   color: var(--text);
 }
 
@@ -368,11 +368,11 @@ section:first-child .section-title { margin-top: 0; }
 
 .dest { line-height: 1.2; overflow-wrap: anywhere; }
 .dest-name { font-size: 19px; font-weight: 700; }
-.via { color: #5a6676; font-size: 14px; }
+.via { color: #52657f; font-size: 14px; }
 .platform {
   display: block;
   margin-top: 2px;
-  color: #5a6676;
+  color: #52657f;
   font-size: 13px;
   font-weight: 600;
 }
@@ -387,7 +387,7 @@ section:first-child .section-title { margin-top: 0; }
   line-height: 1;
 }
 .board-row .t small { margin-top: 2px; font-size: 13px; font-weight: 600; }
-.board-row .t.next { font-size: 20px; color: #3d4957; }
+.board-row .t.next { font-size: 20px; color: #3a4b64; }
 .board-row .t.clock { font-size: 19px; }
 .board-row .t.next.clock { font-size: 16px; }
 .board-row .t.now { color: var(--now); }

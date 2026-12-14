@@ -4,18 +4,18 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-const BG = [0x10, 0x15, 0x1c];
+const BG = [0x0d, 0x15, 0x24];
 const shapes = [
   // [typ, x, y, w, h, radie, färg]
   ['rect', 0, 0, 512, 512, 0, BG],
   ['rect', 56, 340, 400, 14, 7, [0xff, 0x3b, 0x5c]], // röda linjen
-  ['rect', 136, 96, 240, 228, 40, [0xe4, 0xe9, 0xef]], // bussen
-  ['rect', 160, 124, 192, 92, 14, [0x1d, 0x27, 0x33]], // vindrutan
+  ['rect', 136, 96, 240, 228, 40, [0xde, 0xe7, 0xf3]], // bussen
+  ['rect', 160, 124, 192, 92, 14, [0x16, 0x23, 0x3a]], // vindrutan
   ['rect', 196, 104, 120, 10, 5, [0x19, 0xb5, 0xe6]], // linjeskylt
   ['circle', 180, 270, 0, 0, 18, [0xff, 0xd4, 0x3b]],
   ['circle', 332, 270, 0, 0, 18, [0xff, 0xd4, 0x3b]],
-  ['rect', 152, 312, 48, 40, 10, [0xe4, 0xe9, 0xef]], // hjul/fötter
-  ['rect', 312, 312, 48, 40, 10, [0xe4, 0xe9, 0xef]],
+  ['rect', 152, 312, 48, 40, 10, [0xde, 0xe7, 0xf3]], // hjul/fötter
+  ['rect', 312, 312, 48, 40, 10, [0xde, 0xe7, 0xf3]],
 ];
 
 function inside(s, x, y) {
