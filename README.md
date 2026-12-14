@@ -14,7 +14,7 @@ linje, destination, när nästa buss går och när den efter går.
 - Linjefärger som på skyltarna för JLT:s stadslinjer i Jönköping, Västtrafiks spårvagnar och
   stombussar i Göteborg och UL:s stadsbussar i Uppsala. Färgerna är avlästa ur bolagens
   linjekartor och står i `js/departures.js`; övriga linjer visas utan färgplatta.
-- Avgångarna uppdateras automatiskt var 30:e sekund, men bara medan appen syns på skärmen. I
+- Avgångarna uppdateras automatiskt varje minut, men bara medan appen syns på skärmen. I
   bakgrunden (annan app, låst skärm) görs inga anrop, och när appen syns igen hämtas direkt om
   tiderna hunnit bli gamla. Minuterna räknas ner av sig själva; från 20 minuter kvar visas
   klockslag.

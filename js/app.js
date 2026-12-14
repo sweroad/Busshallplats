@@ -17,9 +17,9 @@ const esc = (s) =>
 const HOME_FAVORITES = 3;
 /**
  * Så ofta avgångarna hämtas medan appen syns på skärmen. I bakgrunden hämtas inget.
- * (Trafiklab cachar svaren i 60 s, så tätare än så ger ibland samma data.)
+ * Trafiklab cachar svaren i 60 s, så tätare än så ger inga nyare tider.
  */
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 60_000;
 const STALE_MS = REFRESH_MS;
 /** Timmen efter ändras sällan och hämtas om högst var femte minut. */
 const SECOND_WINDOW_MS = 5 * 60_000;
@@ -572,7 +572,7 @@ setInterval(() => current.render?.(), 15_000);
 
 // ---------- Automatisk uppdatering ----------
 
-// Medan appen syns på skärmen hämtas avgångarna var 30:e sekund. Går den till bakgrunden (annan
+// Medan appen syns på skärmen hämtas avgångarna varje minut. Går den till bakgrunden (annan
 // app, låst skärm, annan flik) stoppas hämtningen, och när den syns igen hämtas direkt om
 // tiderna hunnit bli gamla.
 let pollTimer = 0;
