@@ -5,7 +5,7 @@
 //   #/favoriter        alla favoriter
 
 import { ApiError, fetchDepartures, searchStops } from './api.js';
-import { buildRows, clock, directions, formatTime, lineColor, linesFor, mergeDepartures, modeLabel, onLines } from './departures.js';
+import { buildRows, directions, formatTime, lineColor, linesFor, mergeDepartures, modeLabel, onLines } from './departures.js';
 import * as geo from './geo.js';
 import * as store from './store.js';
 
@@ -15,7 +15,14 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const HOME_FAVORITES = 3;
-const STALE_MS = 60_000; // Trafiklab cachar avgångar i 60 s
+/**
+ * Så ofta avgångarna hämtas medan appen syns på skärmen. I bakgrunden hämtas inget.
+ * (Trafiklab cachar svaren i 60 s, så tätare än så ger ibland samma data.)
+ */
+const REFRESH_MS = 30_000;
+const STALE_MS = REFRESH_MS;
+/** Timmen efter ändras sällan och hämtas om högst var femte minut. */
+const SECOND_WINDOW_MS = 5 * 60_000;
 
 // ---------- Avgångsdata, per hållplats ----------
 
@@ -31,19 +38,24 @@ async function loadArea(areaId, { force = false } = {}) {
     const now = new Date();
     const first = await fetchDepartures(areaId);
     let departures = mergeDepartures(first);
-    // Ett fönster är 60 minuter. Saknas "Nästa" på någon rad, eller är det tomt, hämtas timmen efter.
+    // Ett fönster är 60 minuter. Saknas "Nästa" på någon rad, eller är det tomt, behövs timmen
+    // efter. Den återanvänds i fem minuter, så att den automatiska uppdateringen inte dubblar
+    // antalet anrop.
+    let second = hit?.second;
     const rows = buildRows(departures, 'all', now);
     if (!rows.length || rows.some((r) => r.times.length < 2)) {
-      try {
-        const second = await fetchDepartures(areaId, new Date(now.valueOf() + 60 * 60_000));
-        departures = mergeDepartures(first, second);
-      } catch {
-        // Första timmen räcker om den andra inte gick att hämta.
+      if (!second || now - second.fetchedAt > SECOND_WINDOW_MS) {
+        try {
+          second = { fetchedAt: now.valueOf(), json: await fetchDepartures(areaId, new Date(now.valueOf() + 60 * 60_000)) };
+        } catch {
+          // Första timmen räcker om den andra inte gick att hämta.
+        }
       }
+      if (second) departures = mergeDepartures(first, second.json);
     }
     const name = store.stopName(areaId) || first.stops?.[0]?.name || '';
     store.rememberStop(areaId, name, first.stops?.[0]);
-    return { fetchedAt: Date.now(), departures, stopName: name };
+    return { fetchedAt: Date.now(), departures, stopName: name, second };
   })();
 
   cache.set(areaId, { ...hit, promise });
@@ -64,12 +76,11 @@ async function loadArea(areaId, { force = false } = {}) {
 const shortName = (name) => String(name ?? '').replace(/\s*\([^)]*\)\s*$/, '') || name;
 
 const topbar = {
-  set({ title, back = false, star = null, refresh = false }) {
+  set({ title, back = false, star = null }) {
     $('#title').textContent = shortName(title);
     $('#title').title = title;
     $('#back').hidden = !back;
     $('#settings').hidden = back;
-    $('#refresh').hidden = !refresh;
     $('#star').hidden = !star;
     if (star) {
       $('#star').setAttribute('aria-pressed', String(star.on));
@@ -90,13 +101,14 @@ $('#settings').addEventListener('click', openSettings);
 // ---------- Router ----------
 
 /** Det som visas just nu, för omritning och uppdatering. */
-let current = { render: null, refresh: null, dirCount: 0 };
+let current = { render: null, poll: null, dirCount: 0 };
 let searchAbort = null;
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  current = { render: null, refresh: null, dirCount: 0 };
+  current = { render: null, poll: null, dirCount: 0 };
   window.scrollTo(0, 0);
+  schedulePoll();
   if (parts[0] === 's' && parts[1] && parts[2]) return showDepartures(parts[1], parts[2]);
   if (parts[0] === 's' && parts[1]) return showDirections(parts[1]);
   if (parts[0] === 'favoriter') return showFavorites();
@@ -156,14 +168,25 @@ function fillCardDepartures() {
     const v = views.get(el.dataset.view);
     if (v) el.innerHTML = cardDepartures(v);
   });
+  const updated = $('#home-updated');
+  if (updated) setUpdated(updated, cardsFetchedAt());
+}
+
+/** "Uppdateras automatiskt · senast 10:14:30", med varning när hämtningarna inte går fram. */
+function setUpdated(el, fetchedAt) {
+  if (!fetchedAt) return;
+  const stale = Date.now() - fetchedAt > 2 * REFRESH_MS + 10_000;
+  const time = new Date(fetchedAt).toLocaleTimeString('sv-SE');
+  el.textContent = `Uppdateras automatiskt · senast ${time}${stale ? ' · ingen kontakt just nu' : ''} · Data från Trafiklab.se`;
+  el.classList.toggle('stale', stale);
 }
 
 /** Hämtar avgångar för favoriterna på startsidan; inom en minut används de som redan finns. */
 async function loadCardDepartures({ force = false } = {}) {
   const shown = sortByDistance(store.favorites()).slice(0, HOME_FAVORITES);
   const areas = [...new Set(shown.map((v) => v.areaId))];
-  if (!areas.length || !store.getKey()) return;
-  setRefreshing(true);
+  // Ingen hämtning när favoriterna inte syns (t.ex. medan man söker).
+  if (!areas.length || !store.getKey() || !$('#home-lists') || $('#home-lists').hidden) return;
   await Promise.all(
     areas.map((areaId) =>
       loadArea(areaId, { force })
@@ -175,7 +198,13 @@ async function loadCardDepartures({ force = false } = {}) {
         .finally(fillCardDepartures),
     ),
   );
-  if (isRoute('')) setRefreshing(false);
+}
+
+/** Äldsta hämtningen bland favoriterna på startsidan, för att veta om de behöver hämtas. */
+function cardsFetchedAt() {
+  const shown = sortByDistance(store.favorites()).slice(0, HOME_FAVORITES);
+  const times = shown.map((v) => cache.get(v.areaId)?.fetchedAt ?? 0);
+  return times.length ? Math.min(...times) : Date.now();
 }
 
 function viewCard(v, { removable = false, departures = false } = {}) {
@@ -200,8 +229,8 @@ function viewCard(v, { removable = false, departures = false } = {}) {
 }
 
 function showHome() {
-  topbar.set({ title: 'Busshållplats', refresh: store.favorites().length > 0 });
-  current = { render: fillCardDepartures, refresh: () => loadCardDepartures({ force: true }) };
+  topbar.set({ title: 'Busshållplats' });
+  current = { render: fillCardDepartures, poll: () => loadCardDepartures({ force: true }), fetchedAt: cardsFetchedAt };
   view.innerHTML = `
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -242,6 +271,7 @@ function renderHomeLists() {
         ? `<section><h2 class="section-title">Favoriter</h2>
              <ul class="cards">${favs.slice(0, HOME_FAVORITES).map((v) => viewCard(v, { departures: true })).join('')}</ul>
              ${favs.length > HOME_FAVORITES ? `<a class="more" href="#/favoriter">Alla favoriter (${favs.length})</a>` : ''}
+             <p class="footer" id="home-updated"></p>
            </section>`
         : ''
     }
@@ -257,7 +287,6 @@ function renderHomeLists() {
         : ''
     }`;
   bindCardButtons(el, renderHomeLists);
-  $('#refresh').hidden = !favs.length;
   loadCardDepartures();
 }
 
@@ -385,25 +414,22 @@ function badge(line, ctx) {
 
 // ---------- Avgångar ----------
 
-async function showDepartures(areaId, dir, { force = false } = {}) {
+async function showDepartures(areaId, dir, { force = false, quiet = false } = {}) {
   const name = store.stopName(areaId) || 'Hållplats';
   const starState = () => ({ on: store.isFavorite(areaId, dir) });
-  topbar.set({ title: name, back: true, refresh: true, star: starState() });
+  if (!quiet) topbar.set({ title: name, back: true, star: starState() });
 
   if (!cache.has(areaId) || force) {
     if (!view.querySelector('.board')) view.innerHTML = `<p class="status">Hämtar avgångar…</p>`;
   }
-  setRefreshing(true);
   let data;
   try {
     data = await loadArea(areaId, { force });
   } catch (err) {
-    setRefreshing(false);
     if (!isRoute('s', areaId, dir)) return;
-    if (view.querySelector('.board')) return toast(errorText(err));
+    // Tavlan står kvar med de senaste tiderna; foten visar att kontakten saknas.
+    if (view.querySelector('.board')) return quiet ? undefined : toast(errorText(err));
     return renderError(view, err, () => showDepartures(areaId, dir, { force: true }));
-  } finally {
-    setRefreshing(false);
   }
   if (!isRoute('s', areaId, dir)) return;
 
@@ -418,14 +444,15 @@ async function showDepartures(areaId, dir, { force = false } = {}) {
   const v = { areaId, dir, stopName, dirLabel, towards };
   store.touch(v);
 
-  topbar.set({ title: stopName, back: true, refresh: true, star: starState() });
+  topbar.set({ title: stopName, back: true, star: starState() });
   current = {
     dirCount: dirs.length,
     render: () => renderBoard(data, v, dirs.length, lines),
-    refresh: () => showDepartures(areaId, dir, { force: true }),
+    poll: () => showDepartures(areaId, dir, { force: true, quiet: true }),
+    fetchedAt: () => data.fetchedAt,
     star: () => {
       store.toggleFavorite(v);
-      topbar.set({ title: stopName, back: true, refresh: true, star: starState() });
+      topbar.set({ title: stopName, back: true, star: starState() });
       toast(store.isFavorite(areaId, dir) ? 'Sparad som favorit' : 'Borttagen från favoriter');
     },
   };
@@ -464,7 +491,8 @@ function renderBoard(data, v, dirCount, lines) {
           </div>`
         : `<p class="status">Inga avgångar de närmaste två timmarna.</p>`
     }
-    <p class="footer">Uppdaterad ${clock(new Date(data.fetchedAt))} · Data från Trafiklab.se</p>`;
+    <p class="footer" id="board-updated"></p>`;
+  setUpdated(view.querySelector('#board-updated'), data.fetchedAt);
   view.querySelector('#pick-lines').addEventListener('click', () => pickLines(data, v));
 }
 
@@ -537,17 +565,29 @@ function rowHtml(r, now, showPlatform) {
 
 const labelFromKey = (key) => (key.startsWith('p:') ? `Läge ${key.slice(2)}` : modeLabel(key.slice(2)));
 
-function setRefreshing(on) {
-  $('#refresh').classList.toggle('spinning', on);
-}
-
-$('#refresh').addEventListener('click', () => current.refresh?.());
 $('#star').addEventListener('click', () => current.star?.());
 
 // Minuterna räknas ner utan nya anrop.
 setInterval(() => current.render?.(), 15_000);
 
-// Öppnas appen igen efter en stund hämtas tabellen på nytt.
+// ---------- Automatisk uppdatering ----------
+
+// Medan appen syns på skärmen hämtas avgångarna var 30:e sekund. Går den till bakgrunden (annan
+// app, låst skärm, annan flik) stoppas hämtningen, och när den syns igen hämtas direkt om
+// tiderna hunnit bli gamla.
+let pollTimer = 0;
+
+function schedulePoll(delay = REFRESH_MS) {
+  clearTimeout(pollTimer);
+  if (document.visibilityState === 'visible') pollTimer = setTimeout(poll, delay);
+}
+
+async function poll() {
+  if (document.visibilityState !== 'visible') return;
+  if (navigator.onLine) await current.poll?.()?.catch?.(() => {});
+  schedulePoll();
+}
+
 // En app på hemskärmen laddas inte om när den öppnas igen, utan fortsätter där den var. Har den
 // legat i bakgrunden en stund laddas sidan om, så att en ny version hämtas (sw.js hämtar från
 // nätet först). Adressen behåller vyn, och inställningar och favoriter ligger i localStorage.
@@ -557,16 +597,16 @@ let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') {
     hiddenAt = Date.now();
+    clearTimeout(pollTimer);
     return;
   }
   if (hiddenAt && Date.now() - hiddenAt > RELOAD_AFTER_MS && navigator.onLine) {
     location.reload();
     return;
   }
-  const [, page, areaId] = location.hash.split('/');
-  const hit = page === 's' ? cache.get(decodeURIComponent(areaId ?? '')) : null;
-  if (hit?.fetchedAt && Date.now() - hit.fetchedAt > STALE_MS) current.refresh?.();
-  else if (page !== 's') renderHomeLists(); // hämtar om favoriternas avgångar om de är äldre än en minut
+  const age = Date.now() - (current.fetchedAt?.() ?? Date.now());
+  if (age >= REFRESH_MS) poll();
+  else schedulePoll(REFRESH_MS - age);
 });
 
 const isRoute = (...parts) => {

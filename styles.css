@@ -102,8 +102,6 @@ button { font: inherit; color: inherit; }
 .icon-btn[aria-pressed='true'] svg { fill: #ffd43b; stroke: #ffd43b; }
 .star-btn[aria-pressed='false'] { color: var(--muted); }
 
-#refresh.spinning svg { animation: spin 0.9s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- Innehåll ---------- */
 
@@ -398,6 +396,7 @@ section:first-child .section-title { margin-top: 0; }
 .board-row .t.planned { font-style: italic; }
 .delay { margin-top: 3px; color: #c25e00; font-size: 12px; font-weight: 700; }
 
+.footer.stale { color: #ffa94d; }
 .footer {
   margin: 18px 4px 0;
   color: var(--muted);

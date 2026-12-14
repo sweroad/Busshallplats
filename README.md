@@ -8,16 +8,18 @@ linje, destination, när nästa buss går och när den efter går.
 - Stjärnan sparar hållplats + läge som favorit. Startskärmen visar tre favoriter, närmast
   först när platsen är känd (annars senast använd först), och de senast visade; alla
   favoriter finns under ”Alla favoriter”. Favoriterna på startskärmen visar de tre närmaste
-  avgångarna direkt på kortet, med nedräkning; knappen uppe till höger hämtar nya tider.
+  avgångarna direkt på kortet, med nedräkning.
 - ”Visa på startsidan” på avgångstavlan väljer vilka linjer favoritkortet visar, t.ex. bara 1
   och 4 på Östra Centrum. På tavlan står de linjerna överst och övriga avgångar under.
 - Linjefärger som på skyltarna för JLT:s stadslinjer i Jönköping, Västtrafiks spårvagnar och
   stombussar i Göteborg och UL:s stadsbussar i Uppsala. Färgerna är avlästa ur bolagens
   linjekartor och står i `js/departures.js`; övriga linjer visas utan färgplatta.
-- Tabellen hämtas när vyn öppnas och när appen öppnas igen efter mer än en minut. Knappen
-  uppe till höger hämtar på nytt. Minuterna räknas ner av sig själva; från 20 minuter kvar
-  visas klockslag.
-- Saknas ”Nästa” inom en timme hämtas timmen efter (API:et ger 60 minuter per anrop).
+- Avgångarna uppdateras automatiskt var 30:e sekund, men bara medan appen syns på skärmen. I
+  bakgrunden (annan app, låst skärm) görs inga anrop, och när appen syns igen hämtas direkt om
+  tiderna hunnit bli gamla. Minuterna räknas ner av sig själva; från 20 minuter kvar visas
+  klockslag.
+- Saknas ”Nästa” inom en timme hämtas timmen efter (API:et ger 60 minuter per anrop). Den
+  återanvänds i fem minuter, så att den automatiska uppdateringen inte dubblar anropen.
 
 Data: [Trafiklab Realtime APIs](https://www.trafiklab.se/api/our-apis/trafiklab-realtime-apis/)
 (hållplatssök och avgångar). API:et tillåter anrop direkt från webbläsaren, så appen behöver
