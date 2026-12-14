@@ -138,7 +138,8 @@ const CLOCK_FROM_MIN = 20;
 
 /** "NU", "9 min" eller klockslag ("12:14") när det är långt kvar. */
 export function formatTime(t, now = new Date()) {
-  const min = Math.floor((t.time - now) / 60_000);
+  // Avrundat till närmaste minut, som på skyltarna: 1 min 40 s visas som 2 min, inte 1.
+  const min = Math.round((t.time - now) / 60_000);
   if (t.cancelled) return { text: 'Inställd', unit: '', cls: 'cancelled' };
   if (min <= 0) return { text: 'NU', unit: '', cls: 'now' };
   if (min < CLOCK_FROM_MIN) return { text: String(min), unit: 'min', cls: '' };
