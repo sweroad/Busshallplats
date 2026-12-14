@@ -548,8 +548,21 @@ $('#star').addEventListener('click', () => current.star?.());
 setInterval(() => current.render?.(), 15_000);
 
 // Öppnas appen igen efter en stund hämtas tabellen på nytt.
+// En app på hemskärmen laddas inte om när den öppnas igen, utan fortsätter där den var. Har den
+// legat i bakgrunden en stund laddas sidan om, så att en ny version hämtas (sw.js hämtar från
+// nätet först). Adressen behåller vyn, och inställningar och favoriter ligger i localStorage.
+const RELOAD_AFTER_MS = 10 * 60_000;
+let hiddenAt = 0;
+
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible') {
+    hiddenAt = Date.now();
+    return;
+  }
+  if (hiddenAt && Date.now() - hiddenAt > RELOAD_AFTER_MS && navigator.onLine) {
+    location.reload();
+    return;
+  }
   const [, page, areaId] = location.hash.split('/');
   const hit = page === 's' ? cache.get(decodeURIComponent(areaId ?? '')) : null;
   if (hit?.fetchedAt && Date.now() - hit.fetchedAt > STALE_MS) current.refresh?.();
@@ -635,5 +648,14 @@ $('#settings-dialog').addEventListener('close', () => {
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Ny service worker (ny version publicerad): ladda om när appen inte används, inte mitt i.
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return (hadController = true); // första installationen
+    if (document.visibilityState === 'hidden') location.reload();
+    else hiddenAt = 1; // laddas om nästa gång appen öppnas
+  });
 }
+// Be webbläsaren att inte rensa sparade inställningar och favoriter vid platsbrist.
+navigator.storage?.persist?.().catch(() => {});
 route();

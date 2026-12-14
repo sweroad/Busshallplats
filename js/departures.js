@@ -133,12 +133,15 @@ export function buildRows(departures, dir, now = new Date()) {
   return [...rows.values()].sort((a, b) => a.times[0].time - b.times[0].time || compareLines(a.line, b.line));
 }
 
-/** "NU", "9 min" eller klockslag för det som är en bit bort. */
+/** Från så här många minuter kvar visas klockslag i stället för minuter. */
+const CLOCK_FROM_MIN = 20;
+
+/** "NU", "9 min" eller klockslag ("12:14") när det är långt kvar. */
 export function formatTime(t, now = new Date()) {
   const min = Math.floor((t.time - now) / 60_000);
   if (t.cancelled) return { text: 'Inställd', unit: '', cls: 'cancelled' };
   if (min <= 0) return { text: 'NU', unit: '', cls: 'now' };
-  if (min < 60) return { text: String(min), unit: 'min', cls: '' };
+  if (min < CLOCK_FROM_MIN) return { text: String(min), unit: 'min', cls: '' };
   return { text: clock(t.time), unit: '', cls: 'clock' };
 }
 

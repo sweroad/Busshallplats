@@ -1,4 +1,7 @@
 // Allt som sparas lokalt: API-nyckel, favoriter och senast visade.
+//
+// Datat ska överleva nya versioner av appen: byt aldrig namnet på STORAGE, och lägg nya fält
+// i empty() så att äldre sparat data fylls på med standardvärden i stället för att ersättas.
 
 const STORAGE = 'busshallplats.v1';
 const MAX_RECENTS = 12;
@@ -6,15 +9,24 @@ const MAX_RECENTS = 12;
 const empty = () => ({ key: '', favorites: [], recents: [], stopNames: {}, stopLocations: {}, lineFilters: {} });
 
 function load() {
+  const raw = localStorage.getItem(STORAGE);
   try {
-    return { ...empty(), ...JSON.parse(localStorage.getItem(STORAGE) ?? '{}') };
+    return { ...empty(), ...JSON.parse(raw ?? '{}') };
   } catch {
+    // Trasigt data skrivs inte över utan sparas undan, så att det går att rädda.
+    localStorage.setItem(`${STORAGE}.trasig`, raw);
     return empty();
   }
 }
 
 let state = load();
-const save = () => localStorage.setItem(STORAGE, JSON.stringify(state));
+function save() {
+  try {
+    localStorage.setItem(STORAGE, JSON.stringify(state));
+  } catch {
+    // Fullt eller avstängt lagringsutrymme: appen fungerar ändå, men sparar inget.
+  }
+}
 
 /** Nyckeln i inställningarna går före den i config.js. */
 export const getKey = () => state.key || globalThis.APP_CONFIG?.trafiklabKey || '';

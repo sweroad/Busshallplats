@@ -15,7 +15,8 @@ linje, destination, när nästa buss går och när den efter går.
   stombussar i Göteborg och UL:s stadsbussar i Uppsala. Färgerna är avlästa ur bolagens
   linjekartor och står i `js/departures.js`; övriga linjer visas utan färgplatta.
 - Tabellen hämtas när vyn öppnas och när appen öppnas igen efter mer än en minut. Knappen
-  uppe till höger hämtar på nytt. Minuterna räknas ner av sig själva.
+  uppe till höger hämtar på nytt. Minuterna räknas ner av sig själva; från 20 minuter kvar
+  visas klockslag.
 - Saknas ”Nästa” inom en timme hämtas timmen efter (API:et ger 60 minuter per anrop).
 
 Data: [Trafiklab Realtime APIs](https://www.trafiklab.se/api/our-apis/trafiklab-realtime-apis/)
@@ -44,6 +45,15 @@ https://sweroad.github.io/Busshallplats/
 
 Öppna adressen i Safari, välj Dela → Lägg till på hemskärmen och ange API-nyckeln under
 Inställningar.
+
+Nya versioner: en push till `main` publiceras inom någon minut. Appen hämtar filerna från nätet
+först, och en app på hemskärmen laddar om sig när den öppnas efter mer än tio minuter i
+bakgrunden, så den nya versionen kommer av sig själv. Höj `VERSION` i `sw.js` vid varje
+release, så att även den sparade offlinekopian byts ut. Inställningar och favoriter ligger i
+`localStorage` och påverkas inte; se kommentaren i `js/store.js` om hur sparat data ändras.
+
+Obs: på iPhone har en app på hemskärmen eget lagringsutrymme, skilt från Safari. Nyckel och
+favoriter måste därför anges i appen på hemskärmen.
 
 ## Filer
 
