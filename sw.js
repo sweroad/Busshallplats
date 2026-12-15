@@ -1,7 +1,7 @@
 // Appskalet cachas så att appen går att öppna även utan nät. Avgångarna hämtas alltid från nätet.
 // Höj VERSION när filerna ändras.
 
-const VERSION = 'v10';
+const VERSION = 'v11';
 const SHELL = [
   './',
   'index.html',

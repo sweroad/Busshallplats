@@ -14,19 +14,33 @@ export class ApiError extends Error {
   }
 }
 
-async function get(path, signal) {
+async function get(path, signal, { fresh = false } = {}) {
   const key = getKey();
   if (!key) throw new ApiError('missing_key');
   let res;
   try {
-    res = await fetch(`${BASE}${path}?key=${encodeURIComponent(key)}`, { signal });
+    // fresh: förbi webbläsarens cache, så att svaret och dess ålder kommer från Trafiklab.
+    res = await fetch(`${BASE}${path}?key=${encodeURIComponent(key)}`, { signal, cache: fresh ? 'no-store' : 'default' });
   } catch (err) {
     if (err.name === 'AbortError') throw err;
     throw new ApiError('network');
   }
   if (res.status === 401 || res.status === 403) throw new ApiError('bad_key', res.status);
   if (!res.ok) throw new ApiError('http', res.status);
-  return res.json();
+  const json = await res.json();
+  if (fresh) json.freshUntil = freshUntil(res);
+  return json;
+}
+
+/**
+ * När Trafiklab har ett nyare svar. Ett svar skapas när någon frågar efter att det förra gått ut
+ * och gäller sedan i 60 s (cache-control: max-age=60). Det är alltså inte hela minuter, utan
+ * 60 s från när svaret skapades; age-rubriken säger hur gammalt det redan är.
+ */
+function freshUntil(res) {
+  const maxAge = Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1] ?? 60);
+  const age = Number(res.headers.get('age')) || 0;
+  return Date.now() + Math.max(0, maxAge - age) * 1000;
 }
 
 /** Hållplatser (stop groups) vars namn matchar söksträngen, vanligast först. */
@@ -49,7 +63,7 @@ export async function searchStops(query, signal) {
 /** Avgångar från en hållplats i 60 minuter från `from` (Date) eller nu. */
 export async function fetchDepartures(areaId, from) {
   const time = from ? `/${localMinute(from)}` : '';
-  return get(`/departures/${encodeURIComponent(areaId)}${time}`);
+  return get(`/departures/${encodeURIComponent(areaId)}${time}`, undefined, { fresh: true });
 }
 
 /** "2026-12-14T10:05" i lokal tid, som API:et vill ha. */

@@ -14,10 +14,12 @@ linje, destination, när nästa buss går och när den efter går.
 - Linjefärger som på skyltarna för JLT:s stadslinjer i Jönköping, Västtrafiks spårvagnar och
   stombussar i Göteborg och UL:s stadsbussar i Uppsala. Färgerna är avlästa ur bolagens
   linjekartor och står i `js/departures.js`; övriga linjer visas utan färgplatta.
-- Avgångarna uppdateras automatiskt varje minut, men bara medan appen syns på skärmen. I
+- Avgångarna uppdateras automatiskt så fort Trafiklab har nyare tider (en sekund efter att
+  deras svar gått ut, ungefär en gång i minuten), men bara medan appen syns på skärmen. I
   bakgrunden (annan app, låst skärm) görs inga anrop, och när appen syns igen hämtas direkt om
   tiderna hunnit bli gamla. Minuterna räknas ner av sig själva; från 20 minuter kvar visas
-  klockslag.
+  klockslag. En sen buss vars beräknade tid har passerat står kvar som NU tills nya tider
+  kommer, eftersom Trafiklab har kvar avgången tills bussen har gått.
 - Saknas ”Nästa” inom en timme hämtas timmen efter (API:et ger 60 minuter per anrop). Den
   återanvänds i fem minuter, så att den automatiska uppdateringen inte dubblar anropen.
 

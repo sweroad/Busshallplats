@@ -15,24 +15,18 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const HOME_FAVORITES = 3;
-/**
- * Så ofta avgångarna hämtas medan appen syns på skärmen. I bakgrunden hämtas inget.
- * Trafiklab cachar svaren i 60 s, så tätare än så ger inga nyare tider.
- */
-const REFRESH_MS = 60_000;
-const STALE_MS = REFRESH_MS;
 /** Timmen efter ändras sällan och hämtas om högst var femte minut. */
 const SECOND_WINDOW_MS = 5 * 60_000;
 
 // ---------- Avgångsdata, per hållplats ----------
 
-/** areaId -> { fetchedAt, departures, stopName, promise } */
+/** areaId -> { fetchedAt, freshUntil, departures, stopName, second, promise } */
 const cache = new Map();
 
 async function loadArea(areaId, { force = false } = {}) {
   const hit = cache.get(areaId);
   if (hit?.promise) return hit.promise;
-  if (hit && !force && Date.now() - hit.fetchedAt < STALE_MS) return hit;
+  if (hit && !force && Date.now() < hit.freshUntil) return hit;
 
   const promise = (async () => {
     const now = new Date();
@@ -55,7 +49,7 @@ async function loadArea(areaId, { force = false } = {}) {
     }
     const name = store.stopName(areaId) || first.stops?.[0]?.name || '';
     store.rememberStop(areaId, name, first.stops?.[0]);
-    return { fetchedAt: Date.now(), departures, stopName: name, second };
+    return { fetchedAt: Date.now(), freshUntil: first.freshUntil ?? Date.now() + 60_000, departures, stopName: name, second };
   })();
 
   cache.set(areaId, { ...hit, promise });
@@ -108,7 +102,6 @@ function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   current = { render: null, poll: null, dirCount: 0 };
   window.scrollTo(0, 0);
-  schedulePoll();
   if (parts[0] === 's' && parts[1] && parts[2]) return showDepartures(parts[1], parts[2]);
   if (parts[0] === 's' && parts[1]) return showDirections(parts[1]);
   if (parts[0] === 'favoriter') return showFavorites();
@@ -175,7 +168,7 @@ function fillCardDepartures() {
 /** "Uppdateras automatiskt · senast 10:14:30", med varning när hämtningarna inte går fram. */
 function setUpdated(el, fetchedAt) {
   if (!fetchedAt) return;
-  const stale = Date.now() - fetchedAt > 2 * REFRESH_MS + 10_000;
+  const stale = Date.now() - fetchedAt > 150_000;
   const time = new Date(fetchedAt).toLocaleTimeString('sv-SE');
   el.textContent = `Uppdateras automatiskt · senast ${time}${stale ? ' · ingen kontakt just nu' : ''} · Data från Trafiklab.se`;
   el.classList.toggle('stale', stale);
@@ -200,12 +193,13 @@ async function loadCardDepartures({ force = false } = {}) {
   );
 }
 
-/** Äldsta hämtningen bland favoriterna på startsidan, för att veta om de behöver hämtas. */
-function cardsFetchedAt() {
+/** Favoriterna på startsidan: äldsta hämtningen, och när Trafiklab först har nyare tider. */
+function cardsData(field) {
   const shown = sortByDistance(store.favorites()).slice(0, HOME_FAVORITES);
-  const times = shown.map((v) => cache.get(v.areaId)?.fetchedAt ?? 0);
-  return times.length ? Math.min(...times) : Date.now();
+  const times = shown.map((v) => cache.get(v.areaId)?.[field] ?? 0);
+  return times.length ? Math.min(...times) : 0;
 }
+const cardsFetchedAt = () => cardsData('fetchedAt');
 
 function viewCard(v, { removable = false, departures = false } = {}) {
   const fav = store.isFavorite(v.areaId, v.dir);
@@ -230,7 +224,7 @@ function viewCard(v, { removable = false, departures = false } = {}) {
 
 function showHome() {
   topbar.set({ title: 'Busshållplats' });
-  current = { render: fillCardDepartures, poll: () => loadCardDepartures({ force: true }), fetchedAt: cardsFetchedAt };
+  current = { render: fillCardDepartures, poll: () => loadCardDepartures({ force: true }), freshUntil: () => cardsData('freshUntil') };
   view.innerHTML = `
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -449,7 +443,7 @@ async function showDepartures(areaId, dir, { force = false, quiet = false } = {}
     dirCount: dirs.length,
     render: () => renderBoard(data, v, dirs.length, lines),
     poll: () => showDepartures(areaId, dir, { force: true, quiet: true }),
-    fetchedAt: () => data.fetchedAt,
+    freshUntil: () => data.freshUntil,
     star: () => {
       store.toggleFavorite(v);
       topbar.set({ title: stopName, back: true, star: starState() });
@@ -572,21 +566,26 @@ setInterval(() => current.render?.(), 15_000);
 
 // ---------- Automatisk uppdatering ----------
 
-// Medan appen syns på skärmen hämtas avgångarna varje minut. Går den till bakgrunden (annan
-// app, låst skärm, annan flik) stoppas hämtningen, och när den syns igen hämtas direkt om
-// tiderna hunnit bli gamla.
-let pollTimer = 0;
+// Medan appen syns på skärmen hämtas avgångarna en sekund efter att Trafiklabs svar har gått
+// ut, alltså så fort det finns nyare tider (ungefär en gång i minuten). Går appen till
+// bakgrunden (annan app, låst skärm, annan flik) hämtas inget, och när den syns igen hämtas
+// direkt om tiderna hunnit bli gamla. Utan data, t.ex. efter ett fel, görs nya försök var 15:e s.
+const RETRY_MS = 15_000;
+let polling = false;
+let lastPoll = 0;
 
-function schedulePoll(delay = REFRESH_MS) {
-  clearTimeout(pollTimer);
-  if (document.visibilityState === 'visible') pollTimer = setTimeout(poll, delay);
-}
-
-async function poll() {
-  if (document.visibilityState !== 'visible') return;
-  if (navigator.onLine) await current.poll?.()?.catch?.(() => {});
-  schedulePoll();
-}
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || polling || !current.poll || !navigator.onLine) return;
+  const now = Date.now();
+  const due = current.freshUntil?.() || 0;
+  if (now < due + 1000 || now - lastPoll < (due ? 5_000 : RETRY_MS)) return;
+  polling = true;
+  lastPoll = now;
+  Promise.resolve()
+    .then(() => current.poll())
+    .catch(() => {})
+    .finally(() => (polling = false));
+}, 1000);
 
 // En app på hemskärmen laddas inte om när den öppnas igen, utan fortsätter där den var. Har den
 // legat i bakgrunden en stund laddas sidan om, så att en ny version hämtas (sw.js hämtar från
@@ -597,16 +596,13 @@ let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') {
     hiddenAt = Date.now();
-    clearTimeout(pollTimer);
     return;
   }
   if (hiddenAt && Date.now() - hiddenAt > RELOAD_AFTER_MS && navigator.onLine) {
     location.reload();
     return;
   }
-  const age = Date.now() - (current.fetchedAt?.() ?? Date.now());
-  if (age >= REFRESH_MS) poll();
-  else schedulePoll(REFRESH_MS - age);
+  current.render?.(); // nedräkningen direkt; nya tider hämtas av timern ovan om de behövs
 });
 
 const isRoute = (...parts) => {

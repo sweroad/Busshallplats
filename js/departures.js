@@ -96,8 +96,14 @@ export const onLines = (departures, lines) =>
 
 /**
  * Rader för skylten. dir är en nyckel från dirOf eller 'all'.
- * Avgångar som gick för mer än en halv minut sedan räknas inte.
+ *
+ * Trafiklab tar bort en avgång först när bussen har gått, och en sen buss finns kvar med en ny,
+ * senare beräknad tid. En avgång vars tid har passerat visas därför som NU tills nästa svar
+ * kommer, i stället för att försvinna; bara om inga nya svar kommer räknas den bort efter tre
+ * minuter.
  */
+const KEEP_PASSED_MS = 3 * 60_000;
+
 export function buildRows(departures, dir, now = new Date()) {
   const rows = new Map();
   for (const d of departures) {
@@ -105,7 +111,7 @@ export function buildRows(departures, dir, now = new Date()) {
     if (dir !== 'all' && dd?.key !== dir) continue;
     const scheduled = parseLocal(d.scheduled);
     const time = (d.is_realtime !== false && parseLocal(d.realtime)) || scheduled;
-    if (!time || time.valueOf() < now.valueOf() - 30_000) continue;
+    if (!time || time.valueOf() < now.valueOf() - KEEP_PASSED_MS) continue;
 
     const line = d.route?.designation ?? d.route?.name ?? '?';
     const { destination, via } = headsign(d.route);
