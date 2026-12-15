@@ -44,7 +44,8 @@ export function mergeDepartures(...responses) {
       const id = `${d.trip?.trip_id ?? d.route?.designation}|${d.scheduled}|${d.stop?.id ?? ''}`;
       if (seen.has(id)) continue;
       seen.add(id);
-      out.push(d);
+      // När svaret skapades, för att avgöra om Trafiklab själv anser att bussen är här nu.
+      out.push({ ...d, dataTime: r.timestamp });
     }
   }
   return out;
@@ -132,6 +133,8 @@ export function buildRows(departures, dir, now = new Date()) {
       realtime: d.is_realtime === true,
       delayMin: d.is_realtime ? Math.round((time - scheduled) / 60_000) : 0,
       cancelled: d.canceled === true || d.canceled === 'true',
+      // Avgår inom en halv minut från när svaret skapades: bussen är här enligt Trafiklab.
+      due: !!d.dataTime && time.valueOf() - parseLocal(d.dataTime).valueOf() <= 30_000,
     });
     rows.set(key, row);
   }
@@ -147,7 +150,9 @@ export function formatTime(t, now = new Date()) {
   // Avrundat till närmaste minut, som på skyltarna: 1 min 40 s visas som 2 min, inte 1.
   const min = Math.round((t.time - now) / 60_000);
   if (t.cancelled) return { text: 'Inställd', unit: '', cls: 'cancelled' };
-  if (min <= 0) return { text: 'NU', unit: '', cls: 'now' };
+  // NU bara när Trafiklabs senaste svar säger att bussen är här. Har den beräknade tiden bara
+  // passerat på klockan står det kvar 1 min, som på skylten, tills nya tider kommer.
+  if (min <= 0) return t.due ? { text: 'NU', unit: '', cls: 'now' } : { text: '1', unit: 'min', cls: '' };
   if (min < CLOCK_FROM_MIN) return { text: String(min), unit: 'min', cls: '' };
   return { text: clock(t.time), unit: '', cls: 'clock' };
 }

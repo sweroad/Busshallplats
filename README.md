@@ -18,8 +18,9 @@ linje, destination, när nästa buss går och när den efter går.
   deras svar gått ut, ungefär en gång i minuten), men bara medan appen syns på skärmen. I
   bakgrunden (annan app, låst skärm) görs inga anrop, och när appen syns igen hämtas direkt om
   tiderna hunnit bli gamla. Minuterna räknas ner av sig själva; från 20 minuter kvar visas
-  klockslag. En sen buss vars beräknade tid har passerat står kvar som NU tills nya tider
-  kommer, eftersom Trafiklab har kvar avgången tills bussen har gått.
+  klockslag. Nedräkningen stannar på 1 min; NU visas bara när Trafiklabs senaste svar säger
+  att bussen avgår inom en halv minut. En sen buss står kvar tills Trafiklab tar bort den,
+  vilket sker när bussen har gått.
 - Saknas ”Nästa” inom en timme hämtas timmen efter (API:et ger 60 minuter per anrop). Den
   återanvänds i fem minuter, så att den automatiska uppdateringen inte dubblar anropen.
 
